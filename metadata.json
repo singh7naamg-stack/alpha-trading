@@ -1,0 +1,6 @@
+{
+  "name": "Terminal Pro",
+  "description": "Professional algorithmic scalping trading terminal and risk management dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
