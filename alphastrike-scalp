@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>AlphaStrike Scalp</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#060609;--bg2:#0d0d12;--bg3:#13131a;--bg4:#1a1a24;
+  --border:#1e1e2a;--border2:#2a2a38;
+  --text:#f0f0f5;--muted:#6b6b80;
+  --cyan:#00f0ff;--red:#ff2255;--amber:#ff9500;--green:#00d68f;
+  --font-d:'Syne',sans-serif;--font-m:'JetBrains Mono',monospace;--font-b:'Inter',sans-serif;
+}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font-b);min-height:100vh;overflow-x:hidden}
+
+/* NAV */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 1rem;height:52px;background:var(--bg);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.logo{font-family:var(--font-d);font-size:1rem;font-weight:800;letter-spacing:-0.02em}
+.logo span{color:var(--cyan)}
+.logo small{font-size:0.6rem;color:var(--amber);background:rgba(255,149,0,0.12);padding:0.1rem 0.4rem;border-radius:4px;margin-left:0.4rem;font-family:var(--font-m);letter-spacing:0.06em}
+.tabs{display:flex;gap:0.15rem;background:var(--bg3);border-radius:8px;padding:0.2rem}
+.tab{background:none;border:none;color:var(--muted);font-size:0.72rem;padding:0.3rem 0.7rem;border-radius:6px;cursor:pointer;font-family:var(--font-b);transition:all 0.2s;white-space:nowrap}
+.tab.active{background:var(--bg2);color:var(--text);border:1px solid var(--border2)}
+.tab.active.scalp-tab{color:var(--amber)}
+.live-badge{display:flex;align-items:center;gap:0.3rem;font-size:0.68rem;font-family:var(--font-m)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* PAGES */
+.page{display:none;padding:0.85rem}
+.page.active{display:block}
+
+/* BTC BAR */
+.btc-bar{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:0.7rem 0.9rem;margin-bottom:0.85rem;display:flex;justify-content:space-between;align-items:center}
+.btc-left .label{font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em}
+.btc-price{font-family:var(--font-m);font-size:1.1rem;font-weight:500;margin-top:0.1rem}
+.btc-right{text-align:right}
+.btc-trend{font-size:0.72rem;padding:0.2rem 0.55rem;border-radius:5px;font-weight:600;font-family:var(--font-m)}
+.btc-trend.bull{background:rgba(0,214,143,0.12);color:var(--green)}
+.btc-trend.bear{background:rgba(255,34,85,0.12);color:var(--red)}
+.btc-trend.neutral{background:rgba(107,107,128,0.12);color:var(--muted)}
+.btc-change{font-size:0.7rem;margin-top:0.2rem;font-family:var(--font-m)}
+.up{color:var(--green)}.down{color:var(--red)}.neutral{color:var(--amber)}
+
+/* SECTION TITLE */
+.sec-title{font-size:0.62rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-weight:600;margin-bottom:0.55rem;margin-top:0.85rem;display:flex;align-items:center;justify-content:space-between}
+.sec-title:first-child{margin-top:0}
+.refresh-btn{background:none;border:1px solid var(--border);color:var(--muted);font-size:0.62rem;padding:0.18rem 0.5rem;border-radius:5px;cursor:pointer;font-family:var(--font-m)}
+.refresh-btn:active{background:var(--bg3)}
+
+/* HEATMAP */
+.heatmap{display:grid;grid-template-columns:repeat(3,1fr);gap:0.45rem;margin-bottom:0.85rem}
+.heat-cell{background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:0.55rem 0.5rem;text-align:center;cursor:pointer;transition:all 0.15s;position:relative;overflow:hidden}
+.heat-cell:active{transform:scale(0.97)}
+.heat-cell .coin{font-family:var(--font-m);font-size:0.78rem;font-weight:500;margin-bottom:0.2rem}
+.heat-cell .rsi-val{font-family:var(--font-m);font-size:1rem;font-weight:500}
+.heat-cell .rsi-label{font-size:0.55rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-top:0.1rem}
+.heat-cell .bb-bar{height:3px;border-radius:2px;background:var(--border);margin-top:0.35rem;overflow:hidden}
+.heat-cell .bb-fill{height:100%;border-radius:2px;transition:width 0.5s}
+.heat-cell.rsi-hot-long{border-color:rgba(0,214,143,0.4);background:rgba(0,214,143,0.06)}
+.heat-cell.rsi-hot-short{border-color:rgba(255,34,85,0.4);background:rgba(255,34,85,0.06)}
+.heat-cell.rsi-neutral{border-color:var(--border)}
+.heat-cell.selected{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan)}
+.signal-dot{position:absolute;top:0.35rem;right:0.35rem;width:5px;height:5px;border-radius:50%}
+.signal-dot.long{background:var(--green)}
+.signal-dot.short{background:var(--red)}
+
+/* SCALP SIGNALS */
+.scalp-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:0.9rem;margin-bottom:0.7rem;position:relative;overflow:hidden}
+.scalp-card.long{border-left:3px solid var(--cyan)}
+.scalp-card.short{border-left:3px solid var(--red)}
+.scalp-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,240,255,0.03),transparent);pointer-events:none}
+.scalp-card.short::before{background:linear-gradient(135deg,rgba(255,34,85,0.03),transparent)}
+.sc-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.65rem}
+.sc-symbol{font-family:var(--font-d);font-size:1rem;font-weight:700}
+.sc-badges{display:flex;gap:0.3rem;align-items:center}
+.sc-dir{font-size:0.62rem;padding:0.15rem 0.45rem;border-radius:4px;font-weight:700;letter-spacing:0.04em}
+.sc-dir.long{background:rgba(0,240,255,0.12);color:var(--cyan)}
+.sc-dir.short{background:rgba(255,34,85,0.12);color:var(--red)}
+.sc-score{font-family:var(--font-m);font-size:0.65rem;color:var(--muted)}
+.sc-timer{font-size:0.62rem;padding:0.12rem 0.4rem;border-radius:4px;font-family:var(--font-m);font-weight:600}
+.sc-timer.fresh{background:rgba(0,214,143,0.12);color:var(--green)}
+.sc-timer.expiring{background:rgba(255,149,0,0.12);color:var(--amber)}
+.sc-timer.expired{background:rgba(255,34,85,0.12);color:var(--red)}
+.sc-prices{display:grid;grid-template-columns:repeat(5,1fr);gap:0.3rem;margin-bottom:0.65rem}
+.sc-price{background:var(--bg3);border-radius:6px;padding:0.35rem 0.25rem;text-align:center}
+.sc-price .name{font-size:0.55rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em}
+.sc-price .val{font-family:var(--font-m);font-size:0.68rem;margin-top:0.12rem}
+.sc-meta{display:flex;gap:0.3rem;flex-wrap:wrap;margin-bottom:0.55rem}
+.sc-chip{background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:0.12rem 0.38rem;font-size:0.62rem;font-family:var(--font-m);color:var(--muted)}
+.sc-chip.rsi{color:var(--cyan)}.sc-chip.lev{color:var(--amber)}.sc-chip.rr{color:var(--green)}
+.sc-reason{font-size:0.63rem;color:var(--muted);font-family:var(--font-m);line-height:1.5;padding-top:0.55rem;border-top:1px solid var(--border);word-break:break-word}
+.sc-enter-btn{width:100%;margin-top:0.6rem;background:var(--cyan);color:var(--bg);border:none;font-family:var(--font-d);font-size:0.8rem;font-weight:700;padding:0.55rem;border-radius:8px;cursor:pointer;transition:all 0.15s;letter-spacing:0.02em}
+.sc-enter-btn.short-btn{background:var(--red)}
+.sc-enter-btn:active{transform:scale(0.98);opacity:0.9}
+.sc-guide{background:var(--bg3);border-radius:8px;padding:0.65rem 0.75rem;margin-top:0.55rem;font-size:0.72rem;line-height:1.7;color:var(--muted);display:none}
+.sc-guide.open{display:block}
+.sc-guide strong{color:var(--text)}
+.sc-guide .step{display:flex;gap:0.5rem;margin-bottom:0.3rem}
+.sc-guide .step-num{color:var(--cyan);font-weight:700;flex-shrink:0;font-family:var(--font-m)}
+.toggle-guide{background:none;border:1px solid var(--border);color:var(--muted);font-size:0.65rem;padding:0.22rem 0.55rem;border-radius:5px;cursor:pointer;margin-top:0.5rem;font-family:var(--font-m);width:100%;transition:all 0.2s}
+.toggle-guide:hover{border-color:var(--cyan);color:var(--cyan)}
+
+/* SCAN BTN */
+.scan-section{margin-bottom:0.85rem}
+.big-scan-btn{width:100%;background:linear-gradient(135deg,rgba(255,149,0,0.15),rgba(255,149,0,0.08));border:1px solid var(--amber);color:var(--amber);font-family:var(--font-d);font-size:0.9rem;font-weight:700;padding:0.7rem;border-radius:10px;cursor:pointer;transition:all 0.2s;letter-spacing:0.02em;display:flex;align-items:center;justify-content:center;gap:0.5rem}
+.big-scan-btn:active{transform:scale(0.98)}
+.big-scan-btn.loading{opacity:0.7;cursor:not-allowed}
+.scan-note{text-align:center;font-size:0.65rem;color:var(--muted);margin-top:0.4rem}
+
+/* CHART PAGE */
+.chart-coin-tabs{display:flex;gap:0.3rem;overflow-x:auto;padding-bottom:0.3rem;margin-bottom:0.75rem}
+.chart-coin-tab{background:var(--bg2);border:1px solid var(--border);color:var(--muted);font-size:0.68rem;padding:0.22rem 0.6rem;border-radius:5px;cursor:pointer;font-family:var(--font-m);white-space:nowrap;flex-shrink:0}
+.chart-coin-tab.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,240,255,0.08)}
+.tf-row{display:flex;gap:0.3rem;margin-bottom:0.65rem}
+.tf-btn{background:var(--bg2);border:1px solid var(--border);color:var(--muted);font-size:0.68rem;padding:0.22rem 0.6rem;border-radius:5px;cursor:pointer;font-family:var(--font-m);flex:1;text-align:center}
+.tf-btn.active{background:var(--cyan);color:var(--bg);border-color:var(--cyan)}
+.chart-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:0.85rem}
+.chart-header-row{display:flex;align-items:center;justify-content:space-between;padding:0.65rem 0.9rem;border-bottom:1px solid var(--border)}
+.chart-sym{font-family:var(--font-d);font-size:0.82rem;font-weight:700}
+.chart-info{font-family:var(--font-m);font-size:0.72rem;color:var(--muted)}
+#chart-box{height:240px;position:relative}
+.chart-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:var(--muted)}
+
+/* INDICATORS ROW */
+.ind-row{display:grid;grid-template-columns:repeat(3,1fr);gap:0.45rem;margin-bottom:0.85rem}
+.ind-card{background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:0.6rem 0.65rem}
+.ind-card .ind-label{font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.22rem}
+.ind-card .ind-val{font-family:var(--font-m);font-size:0.92rem;font-weight:500}
+.ind-card .ind-sub{font-size:0.6rem;color:var(--muted);margin-top:0.1rem}
+
+/* RULES PAGE */
+.rule-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:0.9rem;margin-bottom:0.65rem}
+.rule-card .rule-title{font-family:var(--font-d);font-size:0.88rem;font-weight:700;margin-bottom:0.55rem;display:flex;align-items:center;gap:0.4rem}
+.rule-card .rule-icon{font-size:1rem}
+.rule-list{list-style:none}
+.rule-list li{font-size:0.78rem;color:var(--muted);padding:0.3rem 0;border-bottom:1px solid var(--border);display:flex;gap:0.5rem;line-height:1.5}
+.rule-list li:last-child{border-bottom:none}
+.rule-list li .bullet{color:var(--cyan);flex-shrink:0;font-weight:700}
+.rule-list li strong{color:var(--text)}
+.highlight-box{background:rgba(0,240,255,0.06);border:1px solid rgba(0,240,255,0.2);border-radius:8px;padding:0.7rem 0.85rem;font-size:0.78rem;line-height:1.6;color:var(--text);margin-bottom:0.65rem}
+.highlight-box.warn{background:rgba(255,149,0,0.06);border-color:rgba(255,149,0,0.2)}
+
+/* TOAST */
+.toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:var(--bg3);border:1px solid var(--border2);border-radius:10px;padding:0.6rem 1.2rem;font-size:0.78rem;color:var(--text);z-index:999;opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+
+/* NO SIGNALS */
+.no-signals{text-align:center;padding:2rem 1rem;color:var(--muted)}
+.no-signals .ns-icon{font-size:2rem;margin-bottom:0.5rem}
+.no-signals .ns-title{font-size:0.9rem;font-weight:600;color:var(--text);margin-bottom:0.3rem}
+.no-signals .ns-sub{font-size:0.75rem;line-height:1.6}
+
+/* RULES QUICK REF */
+.quick-ref{display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;margin-bottom:0.85rem}
+.qr-card{background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:0.6rem 0.7rem}
+.qr-card .qr-label{font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.22rem}
+.qr-card .qr-val{font-family:var(--font-m);font-size:0.82rem;font-weight:500;color:var(--cyan)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">Alpha<span>Strike</span><small>SCALP</small></div>
+  <div class="tabs">
+    <button class="tab active scalp-tab" onclick="showPage('scalp',this)">⚡ Scalp</button>
+    <button class="tab" onclick="showPage('chart',this)">Chart</button>
+    <button class="tab" onclick="showPage('rules',this)">Rules</button>
+  </div>
+  <div class="live-badge"><div class="dot"></div><span id="live-time">--:--</span></div>
+</div>
+
+<!-- ── SCALP PAGE ── -->
+<div class="page active" id="page-scalp">
+
+  <!-- BTC Status Bar -->
+  <div class="btc-bar">
+    <div class="btc-left">
+      <div class="label">Bitcoin</div>
+      <div class="btc-price" id="btc-price">Loading...</div>
+    </div>
+    <div class="btc-right">
+      <div class="btc-trend neutral" id="btc-trend-badge">4H --</div>
+      <div class="btc-change" id="btc-change">24h --</div>
+    </div>
+  </div>
+
+  <!-- Quick Reference -->
+  <div class="quick-ref">
+    <div class="qr-card"><div class="qr-label">RSI Sweet Spot LONG</div><div class="qr-val">35 – 52</div></div>
+    <div class="qr-card"><div class="qr-label">RSI Sweet Spot SHORT</div><div class="qr-val">50 – 65</div></div>
+    <div class="qr-card"><div class="qr-label">Max Hold Time</div><div class="qr-val">45 min</div></div>
+    <div class="qr-card"><div class="qr-label">Risk Per Trade</div><div class="qr-val">1% max</div></div>
+  </div>
+
+  <!-- RSI Heatmap -->
+  <div class="sec-title">
+    RSI Heatmap — Top 15 Pairs
+    <button class="refresh-btn" onclick="loadHeatmap()">↻ Refresh</button>
+  </div>
+  <div class="heatmap" id="heatmap">
+    <div style="grid-column:1/-1;text-align:center;padding:1.5rem;color:var(--muted);font-size:0.78rem">Loading RSI data...</div>
+  </div>
+
+  <!-- Scan Button -->
+  <div class="scan-section">
+    <button class="big-scan-btn" id="scan-btn" onclick="runScalpScan()">
+      <span>⚡</span> Run Scalp Scan
+    </button>
+    <div class="scan-note">Scans 5m + 15m charts · Results expire in ~3 minutes</div>
+  </div>
+
+  <!-- Signals List -->
+  <div class="sec-title">Live Scalp Signals</div>
+  <div id="signals-container">
+    <div class="no-signals">
+      <div class="ns-icon">⚡</div>
+      <div class="ns-title">Ready to scan</div>
+      <div class="ns-sub">Press the scan button above<br>Results are valid for ~3 minutes</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── CHART PAGE ── -->
+<div class="page" id="page-chart">
+  <div class="btc-bar" style="margin-bottom:0.75rem">
+    <div class="btc-left">
+      <div class="label">Bitcoin</div>
+      <div class="btc-price" id="chart-btc-price">Loading...</div>
+    </div>
+    <div class="btc-right">
+      <div class="btc-trend neutral" id="chart-btc-trend">4H --</div>
+      <div class="btc-change" id="chart-btc-change">--</div>
+    </div>
+  </div>
+
+  <div class="chart-coin-tabs" id="chart-coin-tabs">
+    <button class="chart-coin-tab active" onclick="selectChartCoin('BTCUSDT',this)">BTC</button>
+    <button class="chart-coin-tab" onclick="selectChartCoin('ETHUSDT',this)">ETH</button>
+    <button class="chart-coin-tab" onclick="selectChartCoin('SOLUSDT',this)">SOL</button>
+    <button class="chart-coin-tab" onclick="selectChartCoin('BNBUSDT',this)">BNB</button>
+    <button class="chart-coin-tab" onclick="selectChartCoin('XRPUSDT',this)">XRP</button>
+    <button class="chart-coin-tab" onclick="selectChartCoin('DOGEUSDT',this)">DOGE</button>
+    <button class="chart-coin-tab" onclick="selectChartCoin('LINKUSDT',this)">LINK</button>
+    <button class="chart-coin-tab" onclick="selectChartCoin('ADAUSDT',this)">ADA</button>
+  </div>
+
+  <div class="tf-row">
+    <button class="tf-btn active" onclick="selectTF('1m',this)">1m</button>
+    <button class="tf-btn" onclick="selectTF('5m',this)">5m</button>
+    <button class="tf-btn" onclick="selectTF('15m',this)">15m</button>
+    <button class="tf-btn" onclick="selectTF('1h',this)">1H</button>
+    <button class="tf-btn" onclick="selectTF('4h',this)">4H</button>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-header-row">
+      <span class="chart-sym" id="chart-sym-label">BTC/USDT</span>
+      <span class="chart-info" id="chart-price-label">-</span>
+    </div>
+    <div id="chart-box">
+      <div class="chart-loading" id="chart-loading">Loading candles...</div>
+      <canvas id="priceChart" style="display:none" role="img" aria-label="Price chart">Price chart</canvas>
+    </div>
+  </div>
+
+  <!-- Live Indicators -->
+  <div class="sec-title">Live Indicators</div>
+  <div class="ind-row">
+    <div class="ind-card"><div class="ind-label">RSI (7)</div><div class="ind-val" id="ind-rsi7">-</div><div class="ind-sub" id="ind-rsi7-sub">-</div></div>
+    <div class="ind-card"><div class="ind-label">RSI (14)</div><div class="ind-val" id="ind-rsi14">-</div><div class="ind-sub" id="ind-rsi14-sub">-</div></div>
+    <div class="ind-card"><div class="ind-label">BB Position</div><div class="ind-val" id="ind-bb">-</div><div class="ind-sub" id="ind-bb-sub">-</div></div>
+    <div class="ind-card"><div class="ind-label">EMA 9/21</div><div class="ind-val" id="ind-ema">-</div><div class="ind-sub" id="ind-ema-sub">-</div></div>
+    <div class="ind-card"><div class="ind-label">Volume</div><div class="ind-val" id="ind-vol">-</div><div class="ind-sub" id="ind-vol-sub">-</div></div>
+    <div class="ind-card"><div class="ind-label">MACD</div><div class="ind-val" id="ind-macd">-</div><div class="ind-sub" id="ind-macd-sub">-</div></div>
+  </div>
+</div>
+
+<!-- ── RULES PAGE ── -->
+<div class="page" id="page-rules">
+  <div class="highlight-box">
+    ⚡ <strong>Scalping = fast entries, fast exits.</strong> You trade the small bounces inside the range. Target 0.5–1.5% per trade. Hold 10–45 minutes maximum.
+  </div>
+
+  <div class="highlight-box warn">
+    ⚠️ <strong>You must be watching your phone.</strong> Scalp signals expire in 2–3 minutes. If you can't enter immediately — skip the signal entirely.
+  </div>
+
+  <div class="rule-card">
+    <div class="rule-title"><span class="rule-icon">📋</span> Entry Rules</div>
+    <ul class="rule-list">
+      <li><span class="bullet">→</span><span>Enter within <strong>2-3 minutes</strong> of signal or skip completely</span></li>
+      <li><span class="bullet">→</span><span>Use <strong>Limit order</strong> at the exact entry price shown</span></li>
+      <li><span class="bullet">→</span><span>If not filled in 3 min — <strong>cancel and move on</strong></span></li>
+      <li><span class="bullet">→</span><span>Set <strong>Stop Loss immediately</strong> after entry — no exceptions</span></li>
+      <li><span class="bullet">→</span><span>Leverage: use the suggested amount, <strong>never higher</strong></span></li>
+    </ul>
+  </div>
+
+  <div class="rule-card">
+    <div class="rule-title"><span class="rule-icon">🎯</span> Exit Rules</div>
+    <ul class="rule-list">
+      <li><span class="bullet">→</span><span>Take <strong>50% profit at TP1</strong> always — don't wait for TP2</span></li>
+      <li><span class="bullet">→</span><span>After TP1: move SL to entry price → <strong>trade is now risk-free</strong></span></li>
+      <li><span class="bullet">→</span><span>Close remaining 50% at TP2 or after 45 minutes — <strong>whichever comes first</strong></span></li>
+      <li><span class="bullet">→</span><span>If price moves <strong>0.2% against you immediately</strong> after entry — close it</span></li>
+      <li><span class="bullet">→</span><span><strong>Never hold overnight</strong> — scalps are intraday only</span></li>
+    </ul>
+  </div>
+
+  <div class="rule-card">
+    <div class="rule-title"><span class="rule-icon">💰</span> Risk Rules</div>
+    <ul class="rule-list">
+      <li><span class="bullet">→</span><span>Risk <strong>1% per scalp</strong> (vs 2% for swing trades)</span></li>
+      <li><span class="bullet">→</span><span>Maximum <strong>2 open scalp trades</strong> at the same time</span></li>
+      <li><span class="bullet">→</span><span>After <strong>3 losses in a row</strong> — stop trading for the day</span></li>
+      <li><span class="bullet">→</span><span>If daily loss exceeds <strong>3% of balance</strong> — stop immediately</span></li>
+    </ul>
+  </div>
+
+  <div class="rule-card">
+    <div class="rule-title"><span class="rule-icon">📊</span> When Scalping Works Best</div>
+    <ul class="rule-list">
+      <li><span class="bullet">✅</span><span>BTC ranging sideways — <strong>bounce trades work best</strong></span></li>
+      <li><span class="bullet">✅</span><span>Volume spikes on 5m — <strong>confirms momentum</strong></span></li>
+      <li><span class="bullet">✅</span><span>RSI in sweet spot 35–52 (LONG) or 50–65 (SHORT)</span></li>
+      <li><span class="bullet">✅</span><span>Price at <strong>Bollinger Band edge</strong> — classic bounce setup</span></li>
+      <li><span class="bullet">❌</span><span>Avoid during macro events (FOMC, CPI) — too volatile</span></li>
+      <li><span class="bullet">❌</span><span>Avoid when BTC making a sharp $1,000+ move — trend trades only</span></li>
+    </ul>
+  </div>
+
+  <div class="rule-card">
+    <div class="rule-title"><span class="rule-icon">🧠</span> RSI Guide for Scalping</div>
+    <ul class="rule-list">
+      <li><span class="bullet">→</span><span><strong>RSI 7 below 30</strong>: Oversold bounce imminent → LONG opportunity</span></li>
+      <li><span class="bullet">→</span><span><strong>RSI 7 35–52</strong>: Pullback in uptrend → <strong>best LONG entries</strong></span></li>
+      <li><span class="bullet">→</span><span><strong>RSI 7 50–65</strong>: Bounce in downtrend → <strong>best SHORT entries</strong></span></li>
+      <li><span class="bullet">→</span><span><strong>RSI 7 above 70</strong>: Overbought → avoid LONG, wait for pullback</span></li>
+    </ul>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ────────────────────────────────────────────────
+const SCALP_COINS = ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT',
+  'DOGEUSDT','AVAXUSDT','LTCUSDT','LINKUSDT','ADAUSDT',
+  'DOTUSDT','MATICUSDT','OPUSDT','ARBUSDT','NEARUSDT'];
+
+let currentChartCoin = 'BTCUSDT';
+let currentTF        = '1m';
+let chartInst        = null;
+let scalpSignals     = [];
+let signalTimestamp  = 0;
+let heatmapData      = {};
+
+// ── Navigation ───────────────────────────────────────────
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'chart') loadChart(currentChartCoin, null);
+}
+
+// ── Toast ────────────────────────────────────────────────
+function showToast(msg, duration = 2000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ── Clock ────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('live-time').textContent =
+    now.getUTCHours().toString().padStart(2,'0') + ':' +
+    now.getUTCMinutes().toString().padStart(2,'0');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Price Formatter ──────────────────────────────────────
+function fmtP(p) {
+  if (!p) return '-';
+  if (p >= 10000) return p.toLocaleString('en', {maximumFractionDigits: 0});
+  if (p >= 1000)  return p.toLocaleString('en', {maximumFractionDigits: 2});
+  if (p >= 1)     return p.toFixed(4);
+  if (p >= 0.01)  return p.toFixed(5);
+  return p.toFixed(8);
+}
+
+// ── Fetch Binance Candles ────────────────────────────────
+async function fetchCandles(symbol, interval, limit = 100) {
+  try {
+    const r = await fetch(
+      `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
+    );
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+async function fetchTicker(symbol) {
+  try {
+    const r = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${symbol}`);
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+// ── Simple Indicator Calculations ───────────────────────
+function calcEMA(data, period) {
+  const k = 2 / (period + 1);
+  let ema = data[0];
+  for (let i = 1; i < data.length; i++) {
+    ema = data[i] * k + ema * (1 - k);
+  }
+  return ema;
+}
+
+function calcRSI(closes, period = 14) {
+  if (closes.length < period + 1) return 50;
+  let gains = 0, losses = 0;
+  for (let i = closes.length - period; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff > 0) gains += diff;
+    else losses -= diff;
+  }
+  const avgGain = gains / period;
+  const avgLoss = losses / period;
+  if (avgLoss === 0) return 100;
+  const rs = avgGain / avgLoss;
+  return Math.round(100 - 100 / (1 + rs));
+}
+
+function calcBBPct(closes, period = 20, stdDev = 2) {
+  const slice = closes.slice(-period);
+  const mean  = slice.reduce((a, b) => a + b) / period;
+  const std   = Math.sqrt(slice.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / period);
+  const upper = mean + stdDev * std;
+  const lower = mean - stdDev * std;
+  const last  = closes[closes.length - 1];
+  return upper === lower ? 0.5 : (last - lower) / (upper - lower);
+}
+
+// ── BTC Price & Trend ────────────────────────────────────
+async function loadBTCData() {
+  const ticker = await fetchTicker('BTCUSDT');
+  if (!ticker) return;
+
+  const price  = parseFloat(ticker.lastPrice);
+  const change = parseFloat(ticker.priceChangePercent);
+  const pStr   = '$' + price.toLocaleString('en', {maximumFractionDigits: 0});
+  const cStr   = (change >= 0 ? '+' : '') + change.toFixed(2) + '%';
+  const cClass = change >= 0 ? 'up' : 'down';
+
+  ['btc-price', 'chart-btc-price'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = pStr;
+  });
+  ['btc-change', 'chart-btc-change'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = cStr + ' 24h'; el.className = 'btc-change ' + cClass; }
+  });
+
+  // Get 4H trend
+  const candles = await fetchCandles('BTCUSDT', '4h', 60);
+  if (candles && candles.length >= 21) {
+    const closes = candles.map(c => parseFloat(c[4]));
+    const ema9   = calcEMA(closes.slice(-9), 9);
+    const ema21  = calcEMA(closes.slice(-21), 21);
+    const trend  = ema9 > ema21 * 1.001 ? 'BULL' : ema9 < ema21 * 0.999 ? 'BEAR' : 'NEUTRAL';
+    ['btc-trend-badge', 'chart-btc-trend'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = '4H ' + trend;
+        el.className   = 'btc-trend ' + (trend === 'BULL' ? 'bull' : trend === 'BEAR' ? 'bear' : 'neutral');
+      }
+    });
+  }
+}
+
+// ── RSI Heatmap ──────────────────────────────────────────
+async function loadHeatmap() {
+  const container = document.getElementById('heatmap');
+  container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:1rem;color:var(--muted);font-size:0.75rem">Fetching RSI data...</div>';
+
+  const results = [];
+  for (const coin of SCALP_COINS.slice(0, 12)) {
+    try {
+      const candles = await fetchCandles(coin, '5m', 50);
+      if (!candles || candles.length < 20) continue;
+      const closes = candles.map(c => parseFloat(c[4]));
+      const rsi7   = calcRSI(closes, 7);
+      const rsi14  = calcRSI(closes, 14);
+      const bbPct  = calcBBPct(closes);
+      const ema9   = calcEMA(closes.slice(-9), 9);
+      const ema21  = calcEMA(closes.slice(-21), 21);
+      const trend  = ema9 > ema21 ? 'LONG' : 'SHORT';
+      results.push({ coin: coin.replace('USDT',''), rsi7, rsi14, bbPct, trend });
+      heatmapData[coin.replace('USDT','')] = { rsi7, rsi14, bbPct, trend };
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 50));
+  }
+
+  if (results.length === 0) {
+    container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:1rem;color:var(--muted)">Failed to load. Tap refresh.</div>';
+    return;
+  }
+
+  container.innerHTML = results.map(r => {
+    const isHotLong  = r.rsi7 >= 35 && r.rsi7 <= 52 && r.trend === 'LONG';
+    const isHotShort = r.rsi7 >= 50 && r.rsi7 <= 65 && r.trend === 'SHORT';
+    const cellClass  = isHotLong ? 'rsi-hot-long' : isHotShort ? 'rsi-hot-short' : 'rsi-neutral';
+    const rsiColor   = r.rsi7 < 30 ? 'var(--cyan)' : r.rsi7 > 70 ? 'var(--red)' : r.rsi7 >= 35 && r.rsi7 <= 52 ? 'var(--green)' : 'var(--text)';
+    const bbWidth    = Math.round(r.bbPct * 100);
+    const bbColor    = r.bbPct < 0.2 ? 'var(--cyan)' : r.bbPct > 0.8 ? 'var(--red)' : 'var(--muted)';
+    const dotClass   = isHotLong ? 'long' : isHotShort ? 'short' : '';
+
+    return `<div class="heat-cell ${cellClass}" onclick="quickSelectCoin('${r.coin}')">
+      ${dotClass ? `<div class="signal-dot ${dotClass}"></div>` : ''}
+      <div class="coin">${r.coin}</div>
+      <div class="rsi-val" style="color:${rsiColor}">${r.rsi7}</div>
+      <div class="rsi-label">RSI(7)</div>
+      <div class="bb-bar"><div class="bb-fill" style="width:${bbWidth}%;background:${bbColor}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function quickSelectCoin(coin) {
+  showToast(`${coin} selected for chart`);
+  showPage('chart', document.querySelectorAll('.tab')[1]);
+  const coinTabs = document.querySelectorAll('.chart-coin-tab');
+  coinTabs.forEach(t => {
+    if (t.textContent === coin) {
+      t.classList.add('active');
+      loadChart(coin + 'USDT', t);
+    } else {
+      t.classList.remove('active');
+    }
+  });
+}
+
+// ── Scalp Scan ───────────────────────────────────────────
+async function runScalpScan() {
+  const btn = document.getElementById('scan-btn');
+  btn.classList.add('loading');
+  btn.innerHTML = '<span>⚡</span> Scanning 5m charts...';
+
+  const container = document.getElementById('signals-container');
+  container.innerHTML = '<div class="no-signals"><div class="ns-icon">⚡</div><div class="ns-title">Scanning...</div><div class="ns-sub">Checking 15 pairs on 5m + 15m</div></div>';
+
+  try {
+    const signals = await performScalpScan();
+    scalpSignals     = signals;
+    signalTimestamp  = Date.now();
+
+    if (signals.length === 0) {
+      container.innerHTML = `
+        <div class="no-signals">
+          <div class="ns-icon">📭</div>
+          <div class="ns-title">No scalp setups right now</div>
+          <div class="ns-sub">
+            Nothing scored 60%+ on 5m charts.<br>
+            Try again in 5-10 minutes.<br><br>
+            <span style="color:var(--amber)">Best time: when BTC makes a move + volume spikes</span>
+          </div>
+        </div>`;
+    } else {
+      renderSignals(signals);
+      showToast(`⚡ ${signals.length} scalp setup${signals.length>1?'s':''} found!`, 2500);
+      // Start expiry timer
+      startExpiryTimer();
+    }
+  } catch (e) {
+    container.innerHTML = '<div class="no-signals"><div class="ns-icon">⚠️</div><div class="ns-title">Scan error</div><div class="ns-sub">Check your connection and try again</div></div>';
+  }
+
+  btn.classList.remove('loading');
+  btn.innerHTML = '<span>⚡</span> Run Scalp Scan';
+}
+
+async function performScalpScan() {
+  const results = [];
+
+  for (const coinSymbol of SCALP_COINS) {
+    try {
+      const [c5m, c15m, ticker] = await Promise.all([
+        fetchCandles(coinSymbol, '5m', 80),
+        fetchCandles(coinSymbol, '15m', 50),
+        fetchTicker(coinSymbol),
+      ]);
+
+      if (!c5m || !c15m || !ticker) continue;
+      if (parseFloat(ticker.quoteVolume) < 50_000_000) continue;
+
+      const closes5m  = c5m.map(c => parseFloat(c[4]));
+      const highs5m   = c5m.map(c => parseFloat(c[2]));
+      const lows5m    = c5m.map(c => parseFloat(c[3]));
+      const vols5m    = c5m.map(c => parseFloat(c[5]));
+      const closes15m = c15m.map(c => parseFloat(c[4]));
+
+      const entry = closes5m[closes5m.length - 1];
+      const rsi7  = calcRSI(closes5m, 7);
+      const rsi14 = calcRSI(closes5m, 14);
+      const bbPct = calcBBPct(closes5m);
+
+      // EMAs 5m
+      const ema9_5m  = calcEMA(closes5m.slice(-9), 9);
+      const ema21_5m = calcEMA(closes5m.slice(-21), 21);
+
+      // EMAs 15m
+      const ema9_15m  = calcEMA(closes15m.slice(-9), 9);
+      const ema21_15m = calcEMA(closes15m.slice(-21), 21);
+
+      // ATR (simple)
+      let atrSum = 0;
+      for (let i = closes5m.length - 7; i < closes5m.length; i++) {
+        atrSum += highs5m[i] - lows5m[i];
+      }
+      const atr = atrSum / 7;
+
+      // MACD fast (6,12,4)
+      const macdFast  = calcEMA(closes5m.slice(-6), 6);
+      const macdSlow  = calcEMA(closes5m.slice(-12), 12);
+      const macdLine  = macdFast - macdSlow;
+      const macdFast2 = calcEMA(closes5m.slice(-7).map((_,i) => i < 6-1 ? 0 : closes5m[closes5m.length-6+i]), 6);
+      const macdSlow2 = calcEMA(closes5m.slice(-13).map((_,i) => i < 12-1 ? 0 : closes5m[closes5m.length-12+i]), 12);
+      const prevMacd  = macdFast2 - macdSlow2;
+
+      // Volume spike
+      const volAvg = vols5m.slice(-10).reduce((a,b)=>a+b,0)/10;
+      const volRatio = vols5m[vols5m.length-1] / volAvg;
+
+      // Direction from EMA
+      let direction = null;
+      let score = 0;
+      const reasons = [];
+
+      if (ema9_5m > ema21_5m) { direction = 'LONG'; score += 25; reasons.push('EMA9↑21'); }
+      else if (ema9_5m < ema21_5m) { direction = 'SHORT'; score += 25; reasons.push('EMA9↓21'); }
+      else continue;
+
+      // 15m confirmation
+      if (direction === 'LONG') {
+        if (ema9_15m > ema21_15m) { score += 15; reasons.push('15m✅'); }
+        else if (ema9_15m > ema21_15m * 0.998) { score += 8; reasons.push('15mOK'); }
+      } else {
+        if (ema9_15m < ema21_15m) { score += 15; reasons.push('15m✅'); }
+        else if (ema9_15m < ema21_15m * 1.002) { score += 8; reasons.push('15mOK'); }
+      }
+
+      // MACD
+      if (direction === 'LONG') {
+        if (macdLine > 0 && prevMacd <= 0) { score += 20; reasons.push('MACD-Cross↑'); }
+        else if (macdLine > 0 && macdLine > prevMacd) { score += 12; reasons.push('MACD↑Grow'); }
+        else if (macdLine > 0) { score += 6; reasons.push('MACD↑'); }
+        else { score -= 5; reasons.push('MACD↓Warn'); }
+      } else {
+        if (macdLine < 0 && prevMacd >= 0) { score += 20; reasons.push('MACD-Cross↓'); }
+        else if (macdLine < 0 && macdLine < prevMacd) { score += 12; reasons.push('MACD↓Grow'); }
+        else if (macdLine < 0) { score += 6; reasons.push('MACD↓'); }
+        else { score -= 5; reasons.push('MACD↑Warn'); }
+      }
+
+      // RSI
+      if (direction === 'LONG') {
+        if (rsi7 < 25) { score -= 10; continue; }
+        else if (rsi7 < 35) { score += 15; reasons.push(`RSI-Bounce(${rsi7})`); }
+        else if (rsi7 < 50) { score += 20; reasons.push(`RSI-Pullback(${rsi7})`); }
+        else if (rsi7 < 60) { score += 10; reasons.push(`RSI-Mid(${rsi7})`); }
+        else if (rsi7 >= 70) { score -= 15; continue; }
+        else { score += 3; reasons.push(`RSI(${rsi7})`); }
+      } else {
+        if (rsi7 > 75) { score -= 10; continue; }
+        else if (rsi7 > 65) { score += 15; reasons.push(`RSI-Bounce(${rsi7})`); }
+        else if (rsi7 > 50) { score += 20; reasons.push(`RSI-Pullback(${rsi7})`); }
+        else if (rsi7 > 40) { score += 10; reasons.push(`RSI-Mid(${rsi7})`); }
+        else if (rsi7 <= 30) { score -= 15; continue; }
+        else { score += 3; reasons.push(`RSI(${rsi7})`); }
+      }
+
+      // BB Position
+      if (direction === 'LONG') {
+        if (bbPct < 0.15) { score += 15; reasons.push('BB-Edge↓'); }
+        else if (bbPct < 0.35) { score += 10; reasons.push('BB-Lower'); }
+        else if (bbPct < 0.65) { score += 5; reasons.push('BB-Mid'); }
+        else if (bbPct > 0.85) { score -= 8; reasons.push('BB-Top⚠️'); }
+      } else {
+        if (bbPct > 0.85) { score += 15; reasons.push('BB-Edge↑'); }
+        else if (bbPct > 0.65) { score += 10; reasons.push('BB-Upper'); }
+        else if (bbPct > 0.35) { score += 5; reasons.push('BB-Mid'); }
+        else if (bbPct < 0.15) { score -= 8; reasons.push('BB-Bot⚠️'); }
+      }
+
+      // Volume spike
+      if (volRatio >= 2.0) { score += 10; reasons.push(`Vol(${volRatio.toFixed(1)}x)`); }
+      else if (volRatio >= 1.5) { score += 7; reasons.push(`Vol(${volRatio.toFixed(1)}x)`); }
+      else if (volRatio >= 1.0) { score += 3; }
+      else { score -= 3; }
+
+      score = Math.max(0, score);
+      if (score < 60) continue;
+
+      // TP/SL
+      const slDist  = atr * 1.2;
+      const slPct   = slDist / entry;
+      if (slPct < 0.002 || slPct > 0.012) continue;
+
+      const sl  = direction === 'LONG' ? entry - slDist : entry + slDist;
+      const tp1 = direction === 'LONG' ? entry + slDist * 0.8 : entry - slDist * 0.8;
+      const tp2 = direction === 'LONG' ? entry + slDist * 1.5 : entry - slDist * 1.5;
+      const tp3 = direction === 'LONG' ? entry + slDist * 2.5 : entry - slDist * 2.5;
+      const rr  = Math.round(Math.abs(tp2-entry) / Math.abs(sl-entry) * 10) / 10;
+      const lev = Math.min(15, Math.max(3, Math.round(0.02 / slPct)));
+
+      results.push({
+        symbol : coinSymbol.replace('USDT', '/USDT'),
+        coin   : coinSymbol.replace('USDT',''),
+        dir    : direction,
+        entry, tp1, tp2, tp3, sl,
+        lev, rr, rsi7, rsi14,
+        slPct  : (slPct * 100).toFixed(3),
+        tp1Pct : (Math.abs(tp1-entry)/entry*100).toFixed(2),
+        tp2Pct : (Math.abs(tp2-entry)/entry*100).toFixed(2),
+        volM   : Math.round(parseFloat(ticker.quoteVolume) / 1_000_000),
+        score,
+        reasons: reasons.join(' | '),
+      });
+
+      await new Promise(r => setTimeout(r, 80));
+    } catch (e) { /* skip */ }
+  }
+
+  results.sort((a, b) => b.score - a.score);
+  return results.slice(0, 3);
+}
+
+function renderSignals(signals) {
+  const container = document.getElementById('signals-container');
+  container.innerHTML = signals.map((s, i) => {
+    const medal   = ['🥇','🥈','🥉'][i] || '💎';
+    const isLong  = s.dir === 'LONG';
+    const scoreColor = s.score >= 80 ? 'var(--green)' : s.score >= 70 ? 'var(--amber)' : 'var(--muted)';
+
+    return `
+    <div class="scalp-card ${isLong ? 'long' : 'short'}" id="sc-${i}">
+      <div class="sc-header">
+        <div class="sc-symbol">${medal} ${s.symbol}</div>
+        <div class="sc-badges">
+          <span class="sc-dir ${isLong ? 'long' : 'short'}">${s.dir}</span>
+          <span class="sc-score" style="color:${scoreColor}">${s.score}pts</span>
+          <span class="sc-timer fresh" id="timer-${i}">NEW</span>
+        </div>
+      </div>
+
+      <div class="sc-prices">
+        <div class="sc-price"><div class="name">Entry</div><div class="val" style="color:var(--cyan)">${fmtP(s.entry)}</div></div>
+        <div class="sc-price"><div class="name">TP1</div><div class="val" style="color:var(--green)">+${s.tp1Pct}%</div></div>
+        <div class="sc-price"><div class="name">TP2</div><div class="val" style="color:var(--green)">+${s.tp2Pct}%</div></div>
+        <div class="sc-price"><div class="name">SL</div><div class="val" style="color:var(--red)">${fmtP(s.sl)}</div></div>
+        <div class="sc-price"><div class="name">Lev</div><div class="val" style="color:var(--amber)">${s.lev}x</div></div>
+      </div>
+
+      <div class="sc-meta">
+        <span class="sc-chip rsi">RSI(7): ${s.rsi7}</span>
+        <span class="sc-chip rsi">RSI(14): ${s.rsi14}</span>
+        <span class="sc-chip lev">SL: ${s.slPct}%</span>
+        <span class="sc-chip rr">R:R 1:${s.rr}</span>
+        <span class="sc-chip">$${s.volM}M vol</span>
+      </div>
+
+      <div class="sc-reason">${s.reasons}</div>
+
+      <button class="sc-enter-btn ${isLong ? '' : 'short-btn'}" onclick="toggleGuide(${i})">
+        📖 Show Entry Guide
+      </button>
+
+      <div class="sc-guide" id="guide-${i}">
+        <div class="step"><span class="step-num">1</span><span>Open Binance → Futures → USDT-M → search <strong>${s.coin}</strong></span></div>
+        <div class="step"><span class="step-num">2</span><span>Set leverage to <strong>${s.lev}x</strong> — do not go higher</span></div>
+        <div class="step"><span class="step-num">3</span><span>Place <strong>Limit ${isLong ? 'BUY' : 'SELL'}</strong> at <strong>${fmtP(s.entry)}</strong></span></div>
+        <div class="step"><span class="step-num">4</span><span>⚠️ Set Stop Loss at <strong>${fmtP(s.sl)}</strong> IMMEDIATELY</span></div>
+        <div class="step"><span class="step-num">5</span><span>TP1 at <strong>${fmtP(s.tp1)}</strong> → close <strong>50%</strong> of position</span></div>
+        <div class="step"><span class="step-num">6</span><span>After TP1: move SL to entry → <strong>risk-free trade</strong></span></div>
+        <div class="step"><span class="step-num">7</span><span>TP2 at <strong>${fmtP(s.tp2)}</strong> → close remaining 50%</span></div>
+        <div class="step"><span class="step-num">8</span><span>⏱️ If not filled in <strong>3 minutes</strong> → cancel and skip</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleGuide(idx) {
+  const guide = document.getElementById('guide-' + idx);
+  const btn   = document.querySelector(`#sc-${idx} .sc-enter-btn`);
+  const open  = guide.classList.contains('open');
+  guide.classList.toggle('open', !open);
+  btn.textContent = open ? '📖 Show Entry Guide' : '✕ Hide Guide';
+}
+
+function startExpiryTimer() {
+  const interval = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - signalTimestamp) / 1000);
+    const remaining = Math.max(0, 180 - elapsed); // 3 min = 180s
+
+    scalpSignals.forEach((_, i) => {
+      const timer = document.getElementById('timer-' + i);
+      if (!timer) return;
+      if (remaining > 120) {
+        timer.textContent = 'NEW';
+        timer.className   = 'sc-timer fresh';
+      } else if (remaining > 0) {
+        timer.textContent = remaining + 's';
+        timer.className   = 'sc-timer expiring';
+      } else {
+        timer.textContent = 'EXPIRED';
+        timer.className   = 'sc-timer expired';
+      }
+    });
+
+    if (remaining === 0) clearInterval(interval);
+  }, 1000);
+}
+
+// ── Chart ─────────────────────────────────────────────────
+function selectChartCoin(symbol, btn) {
+  document.querySelectorAll('.chart-coin-tab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  currentChartCoin = symbol;
+  loadChart(symbol, null);
+}
+
+function selectTF(tf, btn) {
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentTF = tf;
+  loadChart(currentChartCoin, null);
+}
+
+async function loadChart(symbol, btn) {
+  currentChartCoin = symbol;
+  const coinName   = symbol.replace('USDT', '/USDT');
+  document.getElementById('chart-sym-label').textContent = coinName + ' · ' + currentTF;
+
+  const loading = document.getElementById('chart-loading');
+  const canvas  = document.getElementById('priceChart');
+  loading.style.display = 'flex'; canvas.style.display = 'none';
+
+  const limit   = currentTF === '1m' ? 120 : currentTF === '5m' ? 100 : 80;
+  const candles = await fetchCandles(symbol, currentTF, limit);
+  if (!candles || candles.length === 0) {
+    loading.textContent = 'Failed to load chart';
+    return;
+  }
+
+  loading.style.display = 'none'; canvas.style.display = 'block';
+
+  const closes = candles.map(c => parseFloat(c[4]));
+  const opens  = candles.map(c => parseFloat(c[1]));
+  const labels = candles.map(c => {
+    const d = new Date(c[0]);
+    return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+  });
+  const colors = candles.map(c => parseFloat(c[4]) >= parseFloat(c[1]) ? '#00d68f' : '#ff2255');
+
+  // Update price label
+  const last   = closes[closes.length - 1];
+  const change = ((last - closes[0]) / closes[0] * 100).toFixed(2);
+  document.getElementById('chart-price-label').textContent =
+    fmtP(last) + '  ' + (change >= 0 ? '+' : '') + change + '%';
+
+  if (chartInst) { chartInst.destroy(); chartInst = null; }
+  chartInst = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        data: closes,
+        backgroundColor: colors,
+        borderColor: colors,
+        borderWidth: 1,
+        borderRadius: 1,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(30,30,42,0.8)' }, ticks: { color: '#6b6b80', font: { size: 8 }, maxTicksLimit: 8, maxRotation: 0 } },
+        y: { grid: { color: 'rgba(30,30,42,0.8)' }, ticks: { color: '#6b6b80', font: { size: 9 }, callback: v => fmtP(v) } }
+      }
+    }
+  });
+
+  // Calculate and show indicators
+  updateIndicators(closes, candles);
+}
+
+function updateIndicators(closes, candles) {
+  const vols  = candles.map(c => parseFloat(c[5]));
+  const rsi7  = calcRSI(closes, 7);
+  const rsi14 = calcRSI(closes, 14);
+  const bbPct = calcBBPct(closes);
+  const ema9  = calcEMA(closes.slice(-9), 9);
+  const ema21 = calcEMA(closes.slice(-21), 21);
+  const volAvg = vols.slice(-10).reduce((a,b)=>a+b,0)/10;
+  const volRat = vols[vols.length-1] / volAvg;
+
+  // MACD
+  const macdLine = calcEMA(closes.slice(-6),6) - calcEMA(closes.slice(-12),12);
+
+  const r7el = document.getElementById('ind-rsi7');
+  if (r7el) {
+    r7el.textContent = rsi7;
+    r7el.className   = 'ind-val ' + (rsi7 < 30 ? 'up' : rsi7 > 70 ? 'down' : rsi7 >= 35 && rsi7 <= 52 ? 'up' : 'neutral');
+    document.getElementById('ind-rsi7-sub').textContent =
+      rsi7 < 30 ? 'Oversold' : rsi7 > 70 ? 'Overbought' : rsi7 >= 35 && rsi7 <= 52 ? '✅ LONG Zone' : 'Neutral';
+  }
+
+  const r14el = document.getElementById('ind-rsi14');
+  if (r14el) {
+    r14el.textContent = rsi14;
+    r14el.className   = 'ind-val ' + (rsi14 < 30 ? 'up' : rsi14 > 70 ? 'down' : 'neutral');
+    document.getElementById('ind-rsi14-sub').textContent = rsi14 < 30 ? 'Oversold' : rsi14 > 70 ? 'Overbought' : 'Neutral';
+  }
+
+  const bbEl = document.getElementById('ind-bb');
+  if (bbEl) {
+    bbEl.textContent = (bbPct * 100).toFixed(0) + '%';
+    bbEl.className   = 'ind-val ' + (bbPct < 0.2 ? 'up' : bbPct > 0.8 ? 'down' : 'neutral');
+    document.getElementById('ind-bb-sub').textContent =
+      bbPct < 0.2 ? '↓ Lower edge' : bbPct > 0.8 ? '↑ Upper edge' : 'Mid band';
+  }
+
+  const emaEl = document.getElementById('ind-ema');
+  if (emaEl) {
+    const emaTrend = ema9 > ema21 ? 'BULL' : 'BEAR';
+    emaEl.textContent = emaTrend;
+    emaEl.className   = 'ind-val ' + (emaTrend === 'BULL' ? 'up' : 'down');
+    document.getElementById('ind-ema-sub').textContent = emaTrend === 'BULL' ? 'EMA9 > EMA21' : 'EMA9 < EMA21';
+  }
+
+  const volEl = document.getElementById('ind-vol');
+  if (volEl) {
+    volEl.textContent = volRat.toFixed(1) + 'x';
+    volEl.className   = 'ind-val ' + (volRat >= 1.5 ? 'up' : volRat < 0.8 ? 'down' : 'neutral');
+    document.getElementById('ind-vol-sub').textContent =
+      volRat >= 2 ? '🔥 Spike' : volRat >= 1.5 ? '↑ Above avg' : volRat < 0.8 ? '↓ Low' : 'Normal';
+  }
+
+  const macdEl = document.getElementById('ind-macd');
+  if (macdEl) {
+    macdEl.textContent = macdLine > 0 ? 'BULL' : 'BEAR';
+    macdEl.className   = 'ind-val ' + (macdLine > 0 ? 'up' : 'down');
+    document.getElementById('ind-macd-sub').textContent = macdLine > 0 ? 'Above signal' : 'Below signal';
+  }
+}
+
+// ── Init ─────────────────────────────────────────────────
+loadBTCData();
+loadHeatmap();
+setInterval(loadBTCData, 15000);
+setInterval(loadHeatmap, 120000); // refresh heatmap every 2 min
+</script>
+</body>
+</html>
